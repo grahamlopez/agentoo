@@ -23,22 +23,18 @@
 ## Scoped exceptions
 
 - **Portage profile (`agentoo:hosts/thinktop`, inherits `hardware/intel-laptop`):**
-  Selects `-march=arrowlake`, Rust `-C target-cpu=arrowlake`,
-  `VIDEO_CARDS="-* intel"`, `/dev/shm` build storage, `MAKEOPTS="-j12"`,
-  `linux-firmware` `savedconfig`, and `sys-firmware/sof-firmware` in `@profile`
-  for SoundWire/SOF audio.
-- **Custom kernel (`/etc/agentoo/kernel/hosts/thinktop.config`):** Retains
-  shared `CONFIG_MODULES=n`; embeds Meteor Lake graphics, CNVi Wi-Fi, Intel
-  Bluetooth, SOF/Cirrus audio payloads, regulatory data, and Intel Arrow Lake
-  microcode.
+  Adds `sys-firmware/sof-firmware` to `@profile` for SoundWire/SOF audio; see
+  `profiles/hosts/thinktop/`.
+- **Custom kernel (`/etc/agentoo/kernel/hosts/thinktop.config`):** Host
+  embedded firmware (including SOF/Cirrus audio) and microcode while retaining
+  shared `CONFIG_MODULES=n`.
 - **Installed firmware (`/etc/agentoo/firmware/thinktop.list`):** Trimmed
-  `linux-firmware` selection covering graphics, CNVi Wi-Fi, Bluetooth, Meteor
-  Lake NPU, SoundWire/Cirrus DSP payloads, and RTL8156 dock Ethernet.
+  `linux-firmware` selection.
 - **Discrete GPU power (`/etc/udev/rules.d/80-thinktop-gpu-power.rules`):**
-  Scoped to PCI `10de:2d19` and bridge `8086:7ecc` under Lenovo subsystem
-  `17aa:2349` to set `power/control=auto` on the unused discrete RTX 5060 Mobile.
-- **Desktop (`/etc/xdg/hypr/hosts/thinktop.lua`):** Sets internal `eDP-1` to
-  `3840x2400@60` at scale `1.5`. Kitty uses shared defaults.
+  Permits runtime PM (`power/control=auto`) on the unused discrete RTX 5060
+  Mobile and its upstream bridge, scoped to Lenovo subsystem `17aa:2349`.
+- **Desktop (`/etc/xdg/hypr/hosts/thinktop.lua`):** Internal `eDP-1` panel
+  configuration.
 
 ## Hardware quirks and negative findings
 

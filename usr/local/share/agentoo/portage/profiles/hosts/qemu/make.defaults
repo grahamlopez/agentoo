@@ -1,0 +1,2 @@
+# QEMU guests may have constrained RAM; keep disk-backed build storage.
+PORTAGE_TMPDIR="/var/tmp"

@@ -19,20 +19,16 @@
 ## Scoped exceptions
 
 - **Portage profile (`agentoo:hosts/flattop`, inherits `hardware/intel-laptop`):**
-  Selects `-march=raptorlake`, Rust `-C target-cpu=raptorlake`,
-  `VIDEO_CARDS="-* intel"`, `/dev/shm` build storage, `MAKEOPTS="-j12"`,
-  `linux-firmware` `savedconfig`, and `~amd64` keyword acceptance for
-  `app-laptop/framework_tool`.
-- **Custom kernel (`/etc/agentoo/kernel/hosts/flattop.config`):** Retains
-  shared `CONFIG_MODULES=n`; embeds ADLP/TGL graphics, AX211 Wi-Fi/PNVM,
-  Intel Bluetooth, regulatory data, and Intel Raptor Lake microcode.
-  Disables absent AMD KVM/CCP, IT87 GPIO, IBM ACPI PCI hotplug, and
-  `CONFIG_CHARGER_CROS_USBPD` while retaining `CROS_EC`.
+  Adds `~amd64` keyword acceptance for `app-laptop/framework_tool`; see
+  `profiles/hosts/flattop/`.
+- **Custom kernel (`/etc/agentoo/kernel/hosts/flattop.config`):** Host embedded
+  firmware and microcode; disables `CONFIG_CHARGER_CROS_USBPD` (ACPI reporting
+  below) and probes for absent non-Framework hardware while retaining shared
+  `CONFIG_MODULES=n`.
 - **Installed firmware (`/etc/agentoo/firmware/flattop.list`):** Trimmed
-  `linux-firmware` selection covering ADLP/TGL graphics, AX211, Intel Bluetooth,
-  and RTL8156 dock Ethernet.
-- **Desktop (`/etc/xdg/hypr/hosts/flattop.lua`):** Sets internal `eDP-1` to
-  `preferred` at scale `1`. Kitty uses shared defaults.
+  `linux-firmware` selection.
+- **Desktop (`/etc/xdg/hypr/hosts/flattop.lua`):** Internal `eDP-1` panel
+  configuration.
 
 ## Hardware quirks and negative findings
 

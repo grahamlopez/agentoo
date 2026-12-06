@@ -66,7 +66,8 @@ What Portage handles natively:
   `post_src_install` and selects the installed prepared tree with
   `eselect kernel set linux-<release>` (binary refreshes keep a valid custom
   selection).
-- To compile in RAM, use Portage's native `PORTAGE_TMPDIR` (~9.2 GiB+ headroom).
+- Shared profiles default `PORTAGE_TMPDIR="/dev/shm"` for RAM builds (~9.2 GiB+
+  headroom needed; `qemu` overrides to `/var/tmp`, or override per invocation).
 
 ## Generate an EFI registration command
 
@@ -148,9 +149,12 @@ sudo emerge --ask sys-kernel/gentoo-kernel-bin
 sudo emerge --config '=sys-kernel/gentoo-kernel-bin-VERSION'
 ```
 
-On Bequiet, register the binary fallback as console/network recovery with
-`--args 'systemd.unit=multi-user.target systemd.mask=getty@tty1.service'`
-(NVIDIA and desktop graphics are outside the recovery requirement).
+On Bequiet, the binary fallback is scoped to console/network recovery (NVIDIA
+and desktop graphics are outside the recovery requirement). Standard
+registration works as-is (`zlogin`'s failed `start-hyprland` falls back to a
+`tty1` shell); optionally pass
+`--args 'systemd.unit=multi-user.target systemd.mask=getty@tty1.service'` to
+skip `tty1` autologin and log in on `tty2` (`Ctrl+Alt+F2`).
 
 ## Bequiet modules and NVIDIA
 

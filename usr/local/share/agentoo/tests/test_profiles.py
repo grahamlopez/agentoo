@@ -55,16 +55,25 @@ class ProfileTests(unittest.TestCase):
             with self.subTest(host=host):
                 self.assertEqual(settings['ARCH'], 'amd64')
                 self.assertEqual(settings['ABI'], 'amd64')
+                self.assertEqual(settings['PORTAGE_TMPDIR'], '/var/tmp' if host == 'qemu' else '/dev/shm')
+                self.assertEqual(settings['PORTAGE_NICENESS'], '10')
+                self.assertTrue({'parallel-fetch', 'parallel-install'} <= set(settings['FEATURES'].split()))
                 if host == 'bequiet':
                     self.assertEqual(settings['VIDEO_CARDS'], 'nvidia')
                     self.assertEqual(settings['CFLAGS'], '-march=znver2 -O2 -pipe')
                     self.assertIn('-C target-cpu=znver2', settings['RUSTFLAGS'])
+                    self.assertEqual(settings['MAKEOPTS'], '-j28 -l28')
+                    self.assertEqual(settings['EMERGE_DEFAULT_OPTS'], '--jobs=6 --load-average=28')
                 elif host not in ('generic', 'qemu'):
                     self.assertEqual(settings['VIDEO_CARDS'], 'intel')
                     cpu = 'raptorlake' if host == 'flattop' else 'arrowlake'
                     self.assertEqual(settings['CFLAGS'], f'-march={cpu} -O2 -pipe')
+                    self.assertEqual(settings['MAKEOPTS'], '-j12 -l12')
+                    self.assertEqual(settings['EMERGE_DEFAULT_OPTS'], '--jobs=4 --load-average=12')
                 else:
                     self.assertEqual(settings['CFLAGS'], '-O2 -pipe')
+                    self.assertEqual(settings['MAKEOPTS'], '-j4 -l4')
+                    self.assertEqual(settings['EMERGE_DEFAULT_OPTS'], '--jobs=2 --load-average=4')
                 settings.setcpv('sys-kernel/linux-firmware-20260622')
                 self.assertEqual('savedconfig' in settings['USE'].split(), host in ('bequiet', 'flattop', 'startop', 'thinktop'))
                 self.assertFalse({'compress-xz', 'compress-zstd', 'deduplicate'} & set(settings['USE'].split()))

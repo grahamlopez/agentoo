@@ -1,6 +1,8 @@
-# AMD Ryzen 9 3950X (Zen 2), 16 cores / 32 logical CPUs.
+# AMD Ryzen 9 3950X (Zen 2), 16 cores / 32 logical CPUs, 125 GiB RAM.
 COMMON_FLAGS="-march=znver2 -O2 -pipe"
 RUSTFLAGS="${RUSTFLAGS} -C target-cpu=znver2"
+MAKEOPTS="-j28 -l28"
+EMERGE_DEFAULT_OPTS="--jobs=6 --load-average=28"
 VIDEO_CARDS="-* nvidia"
 
 # Native Portage module signing; only the public certificate enters the kernel.

@@ -19,25 +19,20 @@
 ## Scoped exceptions
 
 - **Portage profile (`agentoo:hosts/startop`, inherits `hardware/intel-laptop`):**
-  Selects `-march=arrowlake`, Rust `-C target-cpu=arrowlake`,
-  `VIDEO_CARDS="-* intel"`, `/dev/shm` build storage, `MAKEOPTS="-j12"`, and
-  `linux-firmware` `savedconfig`. Detected CPU feature flags stay local in
-  `/etc/portage/package.use/00cpu-flags`.
-- **Custom kernel (`/etc/agentoo/kernel/hosts/startop.config`):** Retains
-  shared `CONFIG_MODULES=n`; embeds Meteor Lake graphics, AX210 Wi-Fi/PNVM,
-  Intel Bluetooth (+ DDC companion for cold init), regulatory data, and Intel
-  Arrow Lake microcode.
+  Host CPU tuning (`profiles/hosts/startop/`); detected CPU feature flags stay
+  local in `/etc/portage/package.use/00cpu-flags`.
+- **Custom kernel (`/etc/agentoo/kernel/hosts/startop.config`):** Host embedded
+  firmware and microcode while retaining shared `CONFIG_MODULES=n`.
 - **Installed firmware (`/etc/agentoo/firmware/startop.list`):** Trimmed
-  `linux-firmware` selection covering Meteor Lake graphics, AX210, Intel
-  Bluetooth, and RTL8156 dock Ethernet.
-- **Dracut early KMS (`/etc/dracut.conf.d/startop.conf`):** Queries
-  `host_selection.py` to force early `i915` loading in the binary fallback
-  initramfs (prevents the autologin GPU race below).
+  `linux-firmware` selection.
+- **Dracut early KMS (`/etc/dracut.conf.d/startop.conf`):** Forces early `i915`
+  loading in the binary fallback initramfs to prevent the autologin GPU race
+  below.
 - **EFI registration:** `gentoo-install.sh`, `agentoo kernel gen-efi-cmd`, and
   `99-agentoo-boot-guidance.install` add `--full-dev-path`, required by
   Startop's coreboot/UEFI firmware.
-- **Desktop (`/etc/xdg/hypr/hosts/startop.lua`):** Sets internal `eDP-1` to
-  `3840x2400@60` at scale `1.5`. Kitty uses shared defaults.
+- **Desktop (`/etc/xdg/hypr/hosts/startop.lua`):** Internal `eDP-1` panel
+  configuration.
 
 ## Hardware quirks and negative findings
 
