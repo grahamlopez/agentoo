@@ -10,10 +10,11 @@ PORTAGE_NICENESS="10"
 
 USE="bluetooth -cups cryptsetup"
 ACCEPT_LICENSE="*"
-INPUT_DEVICES="evdev libinput"
+# Replace upstream USE_EXPAND defaults explicitly (profile make.defaults is incremental).
+INPUT_DEVICES="-* evdev libinput"
 
-QEMU_SOFTMMU_TARGETS="x86_64"
-QEMU_USER_TARGETS="x86_64"
+QEMU_SOFTMMU_TARGETS="-* x86_64"
+QEMU_USER_TARGETS="-* x86_64"
 
 FEATURES="parallel-fetch parallel-install"
 

@@ -1162,9 +1162,14 @@ verify_profile_target() {
   profile=$(run_privileged chroot "$1" /usr/bin/eselect --brief --colour=no profile show) \
     || die 'stage3 cannot report its selected Portage profile'
   profile=${profile//[[:space:]]/}
-  if [[ $profile == agentoo:hosts/* && $profile != agentoo:hosts/$TARGET_HOST ]]; then
+  if [[ $profile == agentoo:hosts/$TARGET_HOST ]]; then
+    return 0
+  fi
+  if [[ $profile == agentoo:hosts/* ]]; then
     die "existing profile $profile differs from target $TARGET_HOST"
   fi
+  [[ $profile == *linux/amd64/*/desktop/systemd ]] \
+    || die "stage3 profile is not an AMD64 desktop/systemd profile: ${profile:-(unset)}"
 }
 
 select_target_profile() {

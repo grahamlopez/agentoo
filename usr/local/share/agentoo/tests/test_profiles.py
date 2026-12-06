@@ -55,6 +55,12 @@ class ProfileTests(unittest.TestCase):
             with self.subTest(host=host):
                 self.assertEqual(settings['ARCH'], 'amd64')
                 self.assertEqual(settings['ABI'], 'amd64')
+                self.assertEqual(settings['INPUT_DEVICES'], 'evdev libinput')
+                self.assertEqual(settings['QEMU_SOFTMMU_TARGETS'], 'x86_64')
+                self.assertEqual(settings['QEMU_USER_TARGETS'], 'x86_64')
+                self.assertEqual(settings.configdict['defaults']['INPUT_DEVICES'], '-* evdev libinput')
+                self.assertEqual(settings.configdict['defaults']['QEMU_SOFTMMU_TARGETS'], '-* x86_64')
+                self.assertEqual(settings.configdict['defaults']['QEMU_USER_TARGETS'], '-* x86_64')
                 self.assertEqual(settings['PORTAGE_TMPDIR'], '/var/tmp' if host == 'qemu' else '/dev/shm')
                 self.assertEqual(settings['PORTAGE_NICENESS'], '10')
                 self.assertTrue({'parallel-fetch', 'parallel-install'} <= set(settings['FEATURES'].split()))

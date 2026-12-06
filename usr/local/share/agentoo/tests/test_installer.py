@@ -264,7 +264,13 @@ selected_target_host "$1"
 
     def test_native_profile_selection_preserves_wrong_target_guard(self):
         for current, status in [('default/linux/amd64/23.0/desktop/systemd', 0),
-                                ('agentoo:hosts/thinktop', 0), ('agentoo:hosts/flattop', 1)]:
+                                ('gentoo:default/linux/amd64/23.0/desktop/systemd', 0),
+                                ('agentoo:hosts/thinktop', 0),
+                                ('agentoo:hosts/flattop', 1),
+                                ('default/linux/amd64/23.0/desktop', 1),
+                                ('default/linux/amd64/23.0/systemd', 1),
+                                ('(unset)', 1),
+                                ('', 1)]:
             with self.subTest(current=current):
                 result = self.run_installer(current, harness='''
 TARGET_HOST=thinktop

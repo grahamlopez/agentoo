@@ -43,14 +43,15 @@ which Portage includes automatically in `@profile` (already part of `@world`).
 choices.
 
 Non-Portage consumers use `/usr/local/share/agentoo/lib/host_selection.py`,
-which calls `eselect --brief --colour=no profile show`, trims whitespace, and
-accepts `agentoo:hosts/<name>`. It can be imported by Python or invoked with
-`python3` by Lua and shell consumers. It does not resolve symlinks, parse
-profile inheritance, or maintain another host registry. Failed, unset, and
-unrelated profile selections are errors; an absent optional application fragment
-leaves shared defaults intact. Stage3 supplies `app-admin/eselect`, including
-its profile module; the installer checks reporting before selecting the Agentoo
-profile.
+which resolves Portage's `/etc/portage/make.profile` symlink directly and
+accepts direct children of `/usr/local/share/agentoo/portage/profiles/hosts/`.
+It can be imported by Python or invoked with `python3` by Lua and shell
+consumers, without shelling out to `eselect` or loading Portage. Missing,
+broken, and non-Agentoo profile selections are errors; an absent optional
+application fragment leaves shared defaults intact. Stage3 supplies
+`app-admin/eselect`, including its profile module; the installer checks that
+the stage3 starts on an AMD64 `desktop/systemd` profile before selecting the
+Agentoo profile.
 
 Hyprland and Kitty load optional native `/etc/xdg/{hypr,kitty}/hosts/<name>`
 fragments through that shared adapter. Dracut's host-scoped config and
