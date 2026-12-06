@@ -1,5 +1,4 @@
 # Shared Intel laptop build and graphics policy.
 MAKEOPTS="-j12 -l12"
-EMERGE_DEFAULT_OPTS="--jobs=4 --load-average=12"
 # Replace upstream's broad driver defaults; local make.conf can override this.
 VIDEO_CARDS="-* intel"

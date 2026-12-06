@@ -5,8 +5,6 @@ LC_MESSAGES=C.utf8
 
 PORTAGE_TMPDIR="/dev/shm"
 MAKEOPTS="-j4 -l4"
-EMERGE_DEFAULT_OPTS="--jobs=2 --load-average=4"
-PORTAGE_NICENESS="10"
 
 USE="bluetooth -cups cryptsetup"
 ACCEPT_LICENSE="*"
@@ -16,5 +14,5 @@ INPUT_DEVICES="-* evdev libinput"
 QEMU_SOFTMMU_TARGETS="-* x86_64"
 QEMU_USER_TARGETS="-* x86_64"
 
-FEATURES="parallel-fetch parallel-install"
+FEATURES="parallel-fetch"
 

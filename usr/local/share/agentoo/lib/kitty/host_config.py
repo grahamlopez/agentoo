@@ -11,7 +11,9 @@ from host_selection import read_host
 
 
 def host_config(hosts):
-    host = read_host()
+    host = read_host(required=False)
+    if host is None:
+        return ""
     try:
         return (hosts / f"{host}.conf").read_text()
     except FileNotFoundError:

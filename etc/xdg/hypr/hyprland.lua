@@ -26,12 +26,20 @@ local function include_optional(path)
 end
 
 -- Use the same native profile selection as Portage and Agentoo's other tools.
-local target = assert(io.popen("python3 /usr/local/share/agentoo/lib/host_selection.py", "r"))
-local host = target:read("*a"):match("^%s*([%w][%w_-]*)%s*$")
--- Hyprland reaps children itself; pclose may report ECHILD after a successful query.
+-- Unset or valid non-Agentoo profiles retain shared defaults; broken symlinks still fail.
+-- Hyprland reaps children itself (pclose may report ECHILD), so prefix valid output with ok:.
+local target = assert(io.popen(
+    'out=$(python3 /usr/local/share/agentoo/lib/host_selection.py --optional) && printf "ok:%s" "$out"',
+    "r"
+))
+local result = target:read("*a")
 target:close()
-assert(host, "could not determine the selected Agentoo host profile")
-include_optional("/etc/xdg/hypr/hosts/" .. host .. ".lua")
+local host = result:match("^ok:([%w][%w_-]*)%s*$")
+if host then
+    include_optional("/etc/xdg/hypr/hosts/" .. host .. ".lua")
+elseif not result:match("^ok:%s*$") then
+    error("could not determine the selected Agentoo host profile")
+end
 
 -- Personal settings follow shared and host settings; this is a real local file.
 local config_home = os.getenv("XDG_CONFIG_HOME")

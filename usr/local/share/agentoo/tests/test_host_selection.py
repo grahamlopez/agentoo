@@ -73,43 +73,67 @@ class HostSelectionTests(unittest.TestCase):
             return
         self.profile.symlink_to(target)
 
-    def test_python_consumers_share_native_symlink_resolution_and_reject_non_agentoo_profiles(self):
+    def test_python_consumers_share_native_symlink_resolution_and_fallback_policy(self):
+        outside_file = self.root / 'outside-file'
+        outside_file.write_text('not a profile\n')
         valid = (
             '../../usr/local/share/agentoo/portage/profiles/hosts/test-host_2',
             str(self.profiles_hosts / 'test-host_2'),
         )
-        invalid = (
+        fallback = (
             None,
-            'DIR',
-            '../../usr/local/share/agentoo/portage/profiles/hosts/deleted-host',
             str(self.upstream),
             str(self.other),
+        )
+        broken = (
+            'DIR',
+            '../../usr/local/share/agentoo/portage/profiles/hosts/deleted-host',
+            str(self.profiles_hosts),
             str(self.profiles_hosts / 'test-host_2/nested'),
             str(self.profiles_hosts / 'not-a-dir'),
             str(self.profiles_hosts / '_test'),
+            str(outside_file),
         )
-        for target in (*valid, *invalid):
+        for target in (*valid, *fallback, *broken):
             self.set_profile(target)
-            for read in (read_host, kernel_host.selected_host,
-                         lambda: kitty.host_config(self.hosts)):
+            for read in (read_host, kernel_host.selected_host):
                 with self.subTest(target=target, consumer=read):
                     if target in valid:
-                        result = read()
-                        self.assertIn(result, ('test-host_2', 'font_size 10\n'))
+                        self.assertEqual(read(), 'test-host_2')
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'select an Agentoo host profile'):
+                            read()
+            for read, expected_valid, expected_fallback in (
+                (lambda: read_host(required=False), 'test-host_2', None),
+                (lambda: kitty.host_config(self.hosts), 'font_size 10\n', ''),
+            ):
+                with self.subTest(target=target, optional_consumer=read):
+                    if target in valid:
+                        self.assertEqual(read(), expected_valid)
+                    elif target in fallback:
+                        self.assertEqual(read(), expected_fallback)
                     else:
                         with self.assertRaisesRegex(ValueError, 'select an Agentoo host profile'):
                             read()
 
-    def test_broken_and_missing_profiles_fail_fast_from_cli(self):
-        for target, expected in ((None, '(unset)'),
-                                 ('../../usr/local/share/agentoo/portage/profiles/hosts/ghost', 'broken symlink')):
+    def test_cli_strict_and_optional_modes(self):
+        for args, target, status, stdout, stderr in (
+            ([], None, 1, '', '(unset)'),
+            ([], '../../usr/local/share/agentoo/portage/profiles/hosts/ghost', 1, '', 'broken symlink'),
+            (['--optional'], None, 0, '', ''),
+            (['--optional'], str(self.upstream), 0, '', ''),
+            (['--optional'], '../../usr/local/share/agentoo/portage/profiles/hosts/test-host_2', 0, 'test-host_2\n', ''),
+            (['--optional'], '../../usr/local/share/agentoo/portage/profiles/hosts/ghost', 1, '', 'broken symlink'),
+            (['--unknown'], None, 2, '', 'Usage:'),
+        ):
             self.set_profile(target)
-            with self.subTest(target=target):
-                result = subprocess.run([sys.executable, str(self.adapter)],
+            with self.subTest(args=args, target=target):
+                result = subprocess.run([sys.executable, str(self.adapter), *args],
                                         capture_output=True, text=True)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, '')
-                self.assertIn(expected, result.stderr)
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual(result.stdout, stdout)
+                if stderr:
+                    self.assertIn(stderr, result.stderr)
 
     def test_missing_fragments_and_explicit_kernel_target(self):
         self.set_profile('../../usr/local/share/agentoo/portage/profiles/hosts/missing')
@@ -120,7 +144,7 @@ class HostSelectionTests(unittest.TestCase):
         self.set_profile(None)
         self.assertEqual(kernel_host.selected_host('test-host_2'), 'test-host_2')
 
-    def test_dracut_uses_selected_profile_and_stops_on_query_failure(self):
+    def test_dracut_uses_selected_profile_falls_back_on_non_agentoo_and_stops_on_broken(self):
         source = (ROOT / 'etc/dracut.conf.d/startop.conf').read_text().replace(
             '/usr/local/share/agentoo/lib/host_selection.py', str(self.adapter))
         fragment = self.root / 'dracut.conf'
@@ -128,7 +152,9 @@ class HostSelectionTests(unittest.TestCase):
         for target, drivers, status in (
             ('../../usr/local/share/agentoo/portage/profiles/hosts/startop', ' i915 ', 0),
             ('../../usr/local/share/agentoo/portage/profiles/hosts/flattop', '', 0),
-            (None, '', 1),
+            (None, '', 0),
+            (str(self.upstream), '', 0),
+            ('../../usr/local/share/agentoo/portage/profiles/hosts/ghost', '', 1),
         ):
             self.set_profile(target)
             result = subprocess.run(['bash', '-c', 'source "$1" || exit $?; printf "%s" "${force_drivers:-}"',
@@ -149,14 +175,18 @@ class HostSelectionTests(unittest.TestCase):
                            'dofile(' + json.dumps(str(config)) + ')')
         valid = ('../../usr/local/share/agentoo/portage/profiles/hosts/test-host_2',
                  str(self.profiles_hosts / 'test-host_2'))
-        invalid = (None, str(self.upstream), str(self.profiles_hosts / '_test'))
-        for target in (*valid, *invalid):
+        fallback = (None, str(self.upstream))
+        broken = ('../../usr/local/share/agentoo/portage/profiles/hosts/ghost',
+                  str(self.profiles_hosts / '_test'))
+        for target in (*valid, *fallback, *broken):
             self.set_profile(target)
             result = subprocess.run(['lua', str(harness)], capture_output=True, text=True, timeout=10)
             with self.subTest(target=target):
-                self.assertEqual(result.returncode == 0, target in valid, result.stderr)
+                self.assertEqual(result.returncode == 0, target not in broken, result.stderr)
                 if target in valid:
                     self.assertIn(str(self.hosts / 'test-host_2.lua'), result.stdout)
+                elif target in fallback:
+                    self.assertNotIn(str(self.hosts), result.stdout)
                 else:
                     self.assertIn('could not determine the selected Agentoo host profile', result.stderr)
 
