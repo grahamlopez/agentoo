@@ -62,6 +62,8 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(settings.configdict['defaults']['QEMU_SOFTMMU_TARGETS'], '-* x86_64')
                 self.assertEqual(settings.configdict['defaults']['QEMU_USER_TARGETS'], '-* x86_64')
                 self.assertEqual(settings['PORTAGE_TMPDIR'], '/dev/shm')
+                self.assertEqual(settings['SECUREBOOT_SIGN_KEY'], '/var/lib/sbctl/keys/db/db.key')
+                self.assertEqual(settings['SECUREBOOT_SIGN_CERT'], '/var/lib/sbctl/keys/db/db.pem')
                 self.assertEqual(settings.get('PORTAGE_NICENESS'), None)
                 self.assertEqual(settings.get('EMERGE_DEFAULT_OPTS'), None)
                 self.assertIn('parallel-fetch', settings['FEATURES'].split())

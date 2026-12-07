@@ -8,3 +8,6 @@ x11-misc/xscreensaver glx
 app-emulation/qemu -alsa keyutils -opengl -oss -pipewire -pulseaudio smartcard -wayland
 app-misc/chatgpt-desktop-bin -qt6 -notifications
 dev-util/antigravity-bin -notifications
+# UEFI capsule/dbx updates need udisks and fwupd-efi; sign fwupdx64.efi for Secure Boot.
+sys-apps/fwupd uefi
+sys-apps/fwupd-efi secureboot

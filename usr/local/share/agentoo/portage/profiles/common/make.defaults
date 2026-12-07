@@ -16,3 +16,6 @@ QEMU_USER_TARGETS="-* x86_64"
 
 FEATURES="parallel-fetch"
 
+# Shared sbctl Secure Boot key paths for secureboot.eclass packages (kernels, fwupd-efi).
+SECUREBOOT_SIGN_KEY="/var/lib/sbctl/keys/db/db.key"
+SECUREBOOT_SIGN_CERT="/var/lib/sbctl/keys/db/db.pem"
