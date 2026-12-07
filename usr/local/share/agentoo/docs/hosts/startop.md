@@ -2,7 +2,8 @@
 
 ## Hardware identity
 
-- **System:** Star Labs StarFighter (rev `1.0`, coreboot `26.08`).
+- **System:** Star Labs StarFighter (rev `1.0`, coreboot; installed version
+  in `/sys/class/dmi/id/bios_version`).
 - **CPU & memory:** Intel Core Ultra 9 285H (Arrow Lake, 16 logical CPUs),
   62 GiB RAM.
 - **Graphics:** Intel Arc Pro 140T (`8086:7d51`, `i915` / Meteor Lake firmware).

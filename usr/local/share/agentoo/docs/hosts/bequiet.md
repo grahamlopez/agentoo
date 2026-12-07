@@ -2,7 +2,8 @@
 
 ## Hardware identity
 
-- **System:** Desktop workstation, Gigabyte X570 AORUS MASTER (AMI BIOS `F39`).
+- **System:** Desktop workstation, Gigabyte X570 AORUS MASTER (AMI BIOS;
+  installed version in `/sys/class/dmi/id/bios_version`).
 - **CPU & memory:** AMD Ryzen 9 3950X (Zen 2, 16 cores / 32 logical CPUs),
   125 GiB RAM.
 - **Graphics:** Dual NVIDIA GPUs—RTX PRO 2000 Blackwell (`10de:2d30`) and RTX

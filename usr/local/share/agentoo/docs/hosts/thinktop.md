@@ -3,7 +3,7 @@
 ## Hardware identity
 
 - **System:** Lenovo ThinkPad T1g Gen 8 (`21TDCTO1WW`, Lenovo subsystem
-  `17aa:2349`, BIOS `N4EET24W (1.10)`).
+  `17aa:2349`; installed BIOS version in `/sys/class/dmi/id/bios_version`).
 - **CPU & memory:** Intel Core Ultra 7 255H (Arrow Lake, 16 logical CPUs),
   62 GiB RAM.
 - **Graphics & NPU:** Intel Arc Pro 140T (`8086:7d51`, `i915` / Meteor Lake

@@ -3,7 +3,7 @@
 ## Hardware identity
 
 - **System:** Framework Laptop 13 (13th Gen Intel Core, board `FRANMCCP06`
-  rev `A6`, Insyde BIOS `03.16`).
+  rev `A6`, Insyde BIOS; installed version in `/sys/class/dmi/id/bios_version`).
 - **CPU:** Intel Core i7-1360P (12 cores / 16 logical CPUs).
 - **Graphics:** Intel Raptor Lake-P UHD Graphics (`8086:a720`, `i915`).
 - **Wireless:** Intel Raptor Lake PCH CNVi Wi-Fi (`8086:51f1`, AX211,
