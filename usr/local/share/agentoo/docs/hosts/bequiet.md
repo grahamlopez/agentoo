@@ -29,6 +29,11 @@
 - **Installed firmware (`/etc/agentoo/firmware/bequiet.list`):** Trimmed
   `linux-firmware` selection (AMD microcode comes from `linux-firmware`, not
   `intel-microcode`; NVIDIA GSP firmware is owned by `nvidia-drivers`).
+- **Autologin GPU settle (`/etc/systemd/system/agentoo-bequiet-gpu-settle.service`,
+  `/etc/systemd/system/getty@tty1.service.d/50-bequiet-gpu-settle.conf`):**
+  Scoped with `ConditionHost=bequiet` so `tty1` autologin waits for `udev` to
+  finish loading `nvidia-drm` and settling `/dev/dri/*` and `/dev/nvidia*`
+  without adding boot delay on other hosts.
 
 ## Hardware quirks and negative findings
 
@@ -42,6 +47,11 @@
 - **Module signature inspection:** `kmod` built without OpenSSL prints empty
   `modinfo` signer fields even when PKCS#7 signatures are valid; verify kernel
   enforcement at boot via `/sys/module/module/parameters/sig_enforce`.
+- **Autologin GPU race:** Because `nvidia-drm` loads asynchronously via `udev`
+  after real-root handoff and takes ~1.8 s to initialize GSP firmware on both
+  GPUs, fast `tty1` autologin can launch Hyprland before `/dev/dri/*` and
+  `/dev/nvidia*` finish settling, aborting with `EGL_NOT_INITIALIZED`
+  (`DRI2: failed to load driver`). Mitigated by `agentoo-bequiet-gpu-settle.service`.
 - **Benign firmware note:** Optional `iwl-debug-yoyo.bin` is absent from broad
   `linux-firmware` and unnecessary.
 

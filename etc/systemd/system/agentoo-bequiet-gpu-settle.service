@@ -1,0 +1,16 @@
+[Unit]
+Description=Wait for NVIDIA DRM and udev setup before tty1 autologin
+ConditionHost=bequiet
+DefaultDependencies=no
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=getty@tty1.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Wait for asynchronous nvidia-drm GSP firmware load and udev device/ACL setup
+# so tty1 autologin does not launch Hyprland mid-probe. Keep a bounded timeout
+# and pair with Wants= on getty@tty1 so tty1 is never blocked indefinitely.
+ExecStart=/usr/bin/udevadm settle --timeout=15
+TimeoutStartSec=20s
