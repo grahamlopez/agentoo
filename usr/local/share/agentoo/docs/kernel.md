@@ -44,8 +44,6 @@ sudo systemd-tmpfiles --create agentoo-kernel.conf
 sudo emerge --ask --oneshot --usepkg=n sys-kernel/agentoo-initramfs
 ```
 
-For existing hosts still migrating from `gentoo-sources`, establish local
-inputs using [card 053](../kanban/Open/053-gentoo-kernel-fleet-migration.md).
 Then preview and build:
 
 ```sh

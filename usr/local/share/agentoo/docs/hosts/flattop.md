@@ -52,6 +52,4 @@
 
 - Retains RTL8156 Ethernet firmware for the shared Dell U5226KW monitor/KVM.
 - Open Framework EC/peripheral checks live in
-  [card 025](../../kanban/Backlog/025-flattop-kernel-v0.3-followups.md);
-  native `gentoo-kernel` migration is tracked in
-  [card 053](../../kanban/Open/053-gentoo-kernel-fleet-migration.md).
+  [card 025](../../kanban/Backlog/025-flattop-kernel-v0.3-followups.md).
