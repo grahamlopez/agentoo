@@ -1,0 +1,19 @@
+# Disable IEEE 802.3x PAUSE flow control on bequiet's onboard Realtek RTL8125
+# (PCI 10ec:8125). If the host hard-locks or sleeps with link power up, an
+# undrained RX FIFO makes the RTL8125 MAC flood PAUSE frames that stall the
+# downstream Ubiquiti U7 In-Wall switch ASIC and knock the AP offline.
+#
+# Leave AutoNegotiationFlowControl unset: r8169 rejects AUTONEG_DISABLE with
+# -EOPNOTSUPP, whereas RxFlowControl=no + TxFlowControl=no clears the PHY
+# Pause/Asym_Pause advertisement bits so autonegotiation settles on off.
+# Repeat 99-default.link naming policy because the first matching .link wins.
+[Match]
+Driver=r8169
+Property=ID_BUS=pci ID_VENDOR_ID=0x10ec ID_MODEL_ID=0x8125
+
+[Link]
+NamePolicy=keep kernel database onboard slot path
+AlternativeNamesPolicy=database onboard slot path mac
+MACAddressPolicy=persistent
+RxFlowControl=no
+TxFlowControl=no

@@ -34,6 +34,9 @@
   Scoped with `ConditionHost=bequiet` so `tty1` autologin waits for `udev` to
   finish loading `nvidia-drm` and settling `/dev/dri/*` and `/dev/nvidia*`
   without adding boot delay on other hosts.
+- **RTL8125 flow control (`/etc/systemd/network/70-bequiet-rtl8125.link`):**
+  Matches PCI `10ec:8125` (`r8169`) and disables `802.3x` RX/TX `PAUSE`
+  advertisement while preserving `99-default.link` interface naming.
 
 ## Hardware quirks and negative findings
 
@@ -52,6 +55,11 @@
   GPUs, fast `tty1` autologin can launch Hyprland before `/dev/dri/*` and
   `/dev/nvidia*` finish settling, aborting with `EGL_NOT_INITIALIZED`
   (`DRI2: failed to load driver`). Mitigated by `agentoo-bequiet-gpu-settle.service`.
+- **RTL8125 `PAUSE`-frame flood on lockup:** With default `802.3x` flow control
+  (`flow control rx/tx`), a host hard lockup leaves the RTL8125 RX FIFO
+  undrained, causing the NIC MAC to flood `PAUSE` frames that starve the
+  connected Ubiquiti U7 In-Wall's integrated switch buffers and knock the AP
+  offline until `bequiet` is reset. Mitigated by `70-bequiet-rtl8125.link`.
 - **Benign firmware note:** Optional `iwl-debug-yoyo.bin` is absent from broad
   `linux-firmware` and unnecessary.
 
