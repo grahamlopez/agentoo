@@ -1,0 +1,14 @@
+# Sourced by /usr/lib/dhcpcd/dhcpcd-run-hooks; never call exit or exec here.
+#
+# r8169 attaches its PHY and re-enables 802.3x Pause advertisement inside
+# rtl_open() when dhcpcd brings the interface up, after udev's initial
+# net_setup_link run. Re-triggering with action=bind on PREINIT (which dhcpcd
+# invokes right after if_up()) reapplies /etc/systemd/network/70-bequiet-rtl8125.link
+# once rtl_open() has completed. net_setup_link ignores action=change, while
+# action=bind applies .link settings without making dhcpcd treat the interface
+# as newly added.
+if [ "$reason" = PREINIT ] && [ -n "$interface" ] &&
+   [ "$(cat "/sys/class/net/$interface/device/vendor" 2>/dev/null)" = 0x10ec ] &&
+   [ "$(cat "/sys/class/net/$interface/device/device" 2>/dev/null)" = 0x8125 ]; then
+  /usr/bin/udevadm trigger --action=bind "/sys/class/net/$interface"
+fi
