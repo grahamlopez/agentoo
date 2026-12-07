@@ -34,9 +34,11 @@
   Scoped with `ConditionHost=bequiet` so `tty1` autologin waits for `udev` to
   finish loading `nvidia-drm` and settling `/dev/dri/*` and `/dev/nvidia*`
   without adding boot delay on other hosts.
-- **RTL8125 flow control (`/etc/systemd/network/70-bequiet-rtl8125.link`):**
-  Matches PCI `10ec:8125` (`r8169`) and disables `802.3x` RX/TX `PAUSE`
-  advertisement while preserving `99-default.link` interface naming.
+- **RTL8125 flow control (`/etc/systemd/network/70-bequiet-rtl8125.link`,
+  `/etc/udev/rules.d/80-bequiet-rtl8125-phy.rules`):** Matches PCI `10ec:8125`
+  (`r8169`) and disables `802.3x` RX/TX `PAUSE` advertisement while preserving
+  `99-default.link` interface naming; the companion `mdio_bus` bind rule
+  reapplies the `.link` file after `r8169` attaches its PHY in `rtl_open()`.
 
 ## Hardware quirks and negative findings
 
@@ -59,7 +61,9 @@
   (`flow control rx/tx`), a host hard lockup leaves the RTL8125 RX FIFO
   undrained, causing the NIC MAC to flood `PAUSE` frames that starve the
   connected Ubiquiti U7 In-Wall's integrated switch buffers and knock the AP
-  offline until `bequiet` is reset. Mitigated by `70-bequiet-rtl8125.link`.
+  offline until `bequiet` is reset. Mitigated by `70-bequiet-rtl8125.link` plus
+  `80-bequiet-rtl8125-phy.rules` (needed because `r8169` re-enables Pause
+  advertisement when attaching its PHY on interface open).
 - **Benign firmware note:** Optional `iwl-debug-yoyo.bin` is absent from broad
   `linux-firmware` and unnecessary.
 

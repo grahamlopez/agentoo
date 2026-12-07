@@ -1,0 +1,6 @@
+# r8169 attaches its PHY and re-enables 802.3x Pause advertisement inside
+# rtl_open() when the interface is first brought up, after udev's initial
+# net_setup_link run. Re-triggering the sibling net device on PHY bind
+# reapplies /etc/systemd/network/70-bequiet-rtl8125.link once rtl_open()
+# releases rtnl_lock().
+ACTION=="bind", SUBSYSTEM=="mdio_bus", SUBSYSTEMS=="pci", DRIVERS=="r8169", ATTRS{vendor}=="0x10ec", ATTRS{device}=="0x8125", RUN+="/usr/bin/udevadm trigger --action=change --subsystem-match=net --parent-match=%S%p/../../.."
