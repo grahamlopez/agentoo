@@ -37,8 +37,8 @@
 - **RTL8125 flow control (`/etc/systemd/network/70-bequiet-rtl8125.link`,
   `/etc/dhcpcd.enter-hook`):** Matches PCI `10ec:8125` (`r8169`) and disables
   `802.3x` RX/TX `PAUSE` advertisement while preserving `99-default.link`
-  interface naming; the `dhcpcd` `PREINIT` hook re-triggers `udev`
-  (`action=bind`) after `r8169` attaches its PHY in `rtl_open()`.
+  interface naming; the `dhcpcd` `CARRIER` hook re-triggers `udev` once per
+  boot (`action=bind`) after `r8169` attaches its PHY in `rtl_open()`.
 
 ## Hardware quirks and negative findings
 
