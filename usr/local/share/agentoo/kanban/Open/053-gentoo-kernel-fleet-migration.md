@@ -8,7 +8,7 @@ Status: Open
 - [x] `thinktop` (converted; see completed card 051)
 - [x] `bequiet` (converted; see [hosts/bequiet.md](../../docs/hosts/bequiet.md))
 - [ ] `flattop`
-- [ ] `startop`
+- [x] `startop` (converted; see [hosts/startop.md](../../docs/hosts/startop.md))
 
 Delete this card once every existing host has migrated; new installations
 establish these local inputs automatically in `gentoo-install.sh`.

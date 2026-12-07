@@ -54,8 +54,6 @@
 - Uses the shared Dell U5226KW monitor/KVM, Bluetooth mice/headsets, Lily58
   keyboard, webcams, and Blue USB microphone.
 - Full post-resume power evidence and rejected hypotheses live in
-  [card 054](../../kanban/Backlog/054-startop-power-after-resume.md). Native
-  `gentoo-kernel` migration is tracked in
-  [card 053](../../kanban/Open/053-gentoo-kernel-fleet-migration.md);
+  [card 054](../../kanban/Backlog/054-startop-power-after-resume.md);
   shared kernel follow-ups live in
   [card 027](../../kanban/Backlog/027-shared-kernel-v0.3-followups.md).
