@@ -3,3 +3,5 @@ dev-tex/latexmk
 dev-tex/biber
 app-text/texlab::guru
 dev-libs/tree-sitter-latex
+app-text/zathura
+app-text/zathura-pdf-mupdf

@@ -7,6 +7,3 @@ x11-libs/gdk-pixbuf jpeg
 
 # Packaged uaccess rules grant the active local session access to display I2C.
 app-misc/ddcutil user-permissions -X -usb-monitor
-
-# LaTeX stuff for working on science
-app-text/texlive extra graphics luatex science publishers

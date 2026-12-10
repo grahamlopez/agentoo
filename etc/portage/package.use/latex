@@ -1,0 +1,5 @@
+# LaTeX stuff for working on science
+app-text/texlive extra graphics luatex science publishers
+
+# SyncTeX support for forward/inverse search between Neovim and Zathura.
+app-text/zathura synctex
