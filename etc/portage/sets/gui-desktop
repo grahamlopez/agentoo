@@ -1,7 +1,8 @@
 # Desktop conveniences above the minimal graphics/audio base.
 @gui-base
-# Persistent appearance preferences and their native Settings portal.
+# Persistent appearance preferences and desktop portals (Hyprland + GTK fallback).
 gnome-base/dconf
+gui-libs/xdg-desktop-portal-hyprland::hyproverlay
 sys-apps/xdg-desktop-portal-gtk
 # External monitor DDC/CI controls; no background service required.
 app-misc/ddcutil

@@ -3,8 +3,9 @@
 gui-wm/hyprland::hyproverlay ~amd64
 gui-apps/hyprlock::hyproverlay ~amd64
 gui-apps/hypridle::hyproverlay ~amd64
+gui-libs/xdg-desktop-portal-hyprland::hyproverlay ~amd64
 
-# Hyprlock and Hypridle require the sdbus-c++ 2 ABI.
+# Hyprlock, Hypridle, and xdg-desktop-portal-hyprland require the sdbus-c++ 2 ABI.
 dev-cpp/sdbus-c++:0/2::gentoo ~amd64
 
 # Required by the selected compositor and its dependency graph.
@@ -16,6 +17,7 @@ dev-libs/hyprland-protocols::hyproverlay ~amd64
 gui-libs/aquamarine::hyproverlay ~amd64
 gui-libs/hyprwire::hyproverlay ~amd64
 dev-libs/hyprgraphics::hyproverlay ~amd64
+gui-libs/hyprtoolkit::hyproverlay ~amd64
 
 # Hyprland dependency constraints select the required glaze release.
 dev-cpp/glaze::hyproverlay ~amd64

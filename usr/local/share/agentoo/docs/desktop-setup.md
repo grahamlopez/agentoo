@@ -33,10 +33,10 @@ Install with `sudo emerge --ask --noreplace @terminal-env`.
 
 `@gui-base` provides Hyprland (`hyproverlay`), Hyprlock, Hypridle, Kitty,
 Adwaita cursors/icons, PipeWire, WirePlumber, and `alsa-utils`—with no greeter,
-UWSM, or XWayland. `@gui-desktop` adds `dconf`, `xdg-desktop-portal-gtk`,
-`ddcutil`, `swaybg`, `grim`/`slurp`, `cliphist::guru`, `wl-clipboard`, `fzf`,
-`keyd`, fonts, and `firefox-bin`. GURU is masked except for `cliphist` and
-`obsidian`.
+UWSM, or XWayland. `@gui-desktop` adds `dconf`, `xdg-desktop-portal-hyprland`,
+`xdg-desktop-portal-gtk`, `ddcutil`, `swaybg`, `grim`/`slurp`, `cliphist::guru`,
+`wl-clipboard`, `fzf`, `keyd`, fonts, and `firefox-bin`. GURU is masked except
+for `cliphist` and `obsidian`.
 
 ```sh
 sudo emaint sync -r hyproverlay -r guru
@@ -106,9 +106,11 @@ only investigate `sys-auth/rtkit` if playback actually drops out under load.
 
 ## Light/dark mode, portal, and Qt
 
-`@gui-desktop` installs `dconf` and `xdg-desktop-portal-gtk` (configured by
-`/etc/xdg/xdg-desktop-portal/hyprland-portals.conf` for the Settings portal).
-Use `agentoo theme light|dark` to switch modes (stored in GSettings/dconf).
+`@gui-desktop` installs `dconf`, `xdg-desktop-portal-hyprland`, and
+`xdg-desktop-portal-gtk` (using Hyprland's upstream
+`/usr/share/xdg-desktop-portal/hyprland-portals.conf`, which routes portals to
+`hyprland` with `gtk` fallback for interfaces such as Settings). Use
+`agentoo theme light|dark` to switch modes (stored in GSettings/dconf).
 Log out and back in once after first installing the portal or deploying
 `QT_QPA_PLATFORMTHEME=xdgdesktopportal`.
 
