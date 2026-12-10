@@ -1,3 +1,4 @@
 # Approved GURU packages; keep all others masked.
 app-misc/cliphist::guru
 app-office/obsidian::guru
+app-text/texlab::guru

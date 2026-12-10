@@ -1,3 +1,4 @@
 # Approved GURU packages; no repository-wide testing keywords.
 app-misc/cliphist::guru ~amd64 ~arm64
 app-office/obsidian::guru ~amd64 ~arm64
+app-text/texlab::guru ~amd64 ~arm64

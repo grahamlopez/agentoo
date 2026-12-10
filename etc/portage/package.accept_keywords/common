@@ -63,3 +63,6 @@ dev-python/pyfiglet::agentoo ~amd64 ~arm64
 
 # Agentoo custom initramfs generator and private static BusyBox.
 sys-kernel/agentoo-initramfs::agentoo ~amd64
+
+# Tree-sitter LaTeX grammar for @latex; Neovim queries remain user-owned.
+dev-libs/tree-sitter-latex::agentoo ~amd64 ~arm64
