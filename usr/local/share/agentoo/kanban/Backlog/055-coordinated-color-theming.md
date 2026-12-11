@@ -138,6 +138,14 @@ imply that changing the terminal palette is sufficient.
 - **Color themes:** Native Qt palette follows the portal preference. Custom color theme
   selection and interaction with application overrides remain to be assessed.
 
+### Zathura
+
+- **Light/dark:** Automatic on startup and live via Agentoo's Portage patch under
+  `/etc/portage/patches/app-text/zathura/`, syncing `recolor` with the portal
+  `color-scheme` (manual `Ctrl-r` toggles still work until the next mode change).
+- **Color themes:** Default recolor and UI bar colors; coordinated theme
+  selection (including `recolor-keephue` and paired palettes) is pending.
+
 ### Codex CLI
 
 - **Light/dark:** Restart required in tested version 0.166.0. After switching mode,

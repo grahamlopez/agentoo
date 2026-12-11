@@ -121,6 +121,11 @@ Log out and back in once after first installing the portal or deploying
   their cached palette live on mode changes. Rebuild from source after
   deployment (`sudo emerge --ask --oneshot --usepkg=n dev-qt/qtbase`) and
   restart Qt apps. Remove the patch once upstream fixes palette invalidation.
+- **Zathura portal recolor:** Agentoo ships a Portage user patch under
+  `/etc/portage/patches/app-text/zathura/` so Zathura syncs page `recolor` with
+  the portal `color-scheme` on startup and live on mode changes (preserving
+  manual `Ctrl-r` overrides until the next switch). Rebuild from source after
+  deployment (`sudo emerge --ask --oneshot --usepkg=n app-text/zathura`).
 - **Verify portal value:**
   `gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --method org.freedesktop.portal.Settings.Read org.freedesktop.appearance color-scheme`
   (`0` = no preference, `1` = dark, `2` = light).
