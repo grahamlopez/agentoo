@@ -1,0 +1,166 @@
+Follow the XDG desktop portal color-scheme preference for page recoloring.
+Zathura reads org.freedesktop.appearance color-scheme on D-Bus initialization
+(via Settings.ReadOne with Settings.Read fallback) and subscribes to
+Settings.SettingChanged so open windows update recolor live without Ctrl-r:
+1 (prefer-dark) enables recolor, 2 (prefer-light) disables recolor, and
+0 (no-preference) leaves recolor unchanged. Manual Ctrl-r toggles still work
+until the next portal appearance change.
+
+Verified with app-text/zathura 0.5.8 (and zathura-sandbox).
+Retest when updating zathura; remove if upstream adds native portal color-scheme
+support.
+
+--- a/zathura/dbus-interface.c
++++ b/zathura/dbus-interface.c
+@@ -38,6 +38,7 @@
+   GDBusConnection* connection;
+   guint owner_id;
+   guint registration_id;
++  guint portal_signal_id;
+   char* bus_name;
+ } ZathuraDbusPrivate;
+ 
+@@ -50,12 +51,110 @@
+ /* interface name */
+ static const char DBUS_INTERFACE[] = "org.pwmt.zathura";
+ 
++/* XDG desktop portal settings */
++static const char PORTAL_BUS_NAME[]         = "org.freedesktop.portal.Desktop";
++static const char PORTAL_OBJPATH[]          = "/org/freedesktop/portal/desktop";
++static const char PORTAL_SETTINGS_IFACE[]   = "org.freedesktop.portal.Settings";
++static const char PORTAL_APPEARANCE_NS[]    = "org.freedesktop.appearance";
++static const char PORTAL_COLOR_SCHEME_KEY[] = "color-scheme";
++static const int PORTAL_CALL_TIMEOUT_MS     = 500;
++
+ static const GDBusInterfaceVTable interface_vtable;
+ 
++static bool unwrap_portal_uint32(GVariant* value, guint32* out) {
++  if (value == NULL || out == NULL) {
++    return false;
++  }
++
++  GVariant* current = g_variant_ref(value);
++  while (g_variant_is_of_type(current, G_VARIANT_TYPE_VARIANT) == TRUE) {
++    GVariant* child = g_variant_get_variant(current);
++    g_variant_unref(current);
++    current = child;
++  }
++
++  const bool valid = g_variant_is_of_type(current, G_VARIANT_TYPE_UINT32) == TRUE;
++  if (valid == true) {
++    *out = g_variant_get_uint32(current);
++  }
++  g_variant_unref(current);
++  return valid;
++}
++
++static void apply_portal_color_scheme(zathura_t* zathura, GVariant* value) {
++  if (zathura == NULL || zathura->ui.session == NULL) {
++    return;
++  }
++
++  guint32 scheme = 0;
++  if (unwrap_portal_uint32(value, &scheme) == false) {
++    return;
++  }
++
++  if (scheme == 1 || scheme == 2) {
++    bool recolor = (scheme == 1);
++    girara_setting_set(zathura->ui.session, "recolor", &recolor);
++  }
++}
++
++static void read_portal_color_scheme(zathura_t* zathura, GDBusConnection* connection) {
++  if (zathura == NULL || connection == NULL) {
++    return;
++  }
++
++  GError* error    = NULL;
++  GVariant* result = g_dbus_connection_call_sync(
++      connection, PORTAL_BUS_NAME, PORTAL_OBJPATH, PORTAL_SETTINGS_IFACE, "ReadOne",
++      g_variant_new("(ss)", PORTAL_APPEARANCE_NS, PORTAL_COLOR_SCHEME_KEY), G_VARIANT_TYPE("(v)"),
++      G_DBUS_CALL_FLAGS_NONE, PORTAL_CALL_TIMEOUT_MS, NULL, &error);
++  if (result == NULL && g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_UNKNOWN_METHOD) == TRUE) {
++    g_clear_error(&error);
++    result = g_dbus_connection_call_sync(
++        connection, PORTAL_BUS_NAME, PORTAL_OBJPATH, PORTAL_SETTINGS_IFACE, "Read",
++        g_variant_new("(ss)", PORTAL_APPEARANCE_NS, PORTAL_COLOR_SCHEME_KEY), G_VARIANT_TYPE("(v)"),
++        G_DBUS_CALL_FLAGS_NONE, PORTAL_CALL_TIMEOUT_MS, NULL, &error);
++  }
++  if (result == NULL) {
++    girara_debug("Failed to read portal color-scheme: %s", error != NULL ? error->message : "unknown error");
++    g_clear_error(&error);
++    return;
++  }
++
++  GVariant* value = NULL;
++  g_variant_get(result, "(v)", &value);
++  apply_portal_color_scheme(zathura, value);
++  g_variant_unref(value);
++  g_variant_unref(result);
++}
++
++static void portal_setting_changed(GDBusConnection* UNUSED(connection), const gchar* UNUSED(sender_name),
++                                   const gchar* UNUSED(object_path), const gchar* UNUSED(interface_name),
++                                   const gchar* UNUSED(signal_name), GVariant* parameters, gpointer data) {
++  if (parameters == NULL || g_variant_is_of_type(parameters, G_VARIANT_TYPE("(ssv)")) == FALSE) {
++    return;
++  }
++
++  ZathuraDbus* dbus        = data;
++  ZathuraDbusPrivate* priv = zathura_dbus_get_instance_private(dbus);
++
++  const gchar* ns  = NULL;
++  const gchar* key = NULL;
++  GVariant* value  = NULL;
++  g_variant_get(parameters, "(&s&sv)", &ns, &key, &value);
++  if (g_strcmp0(ns, PORTAL_APPEARANCE_NS) == 0 && g_strcmp0(key, PORTAL_COLOR_SCHEME_KEY) == 0) {
++    apply_portal_color_scheme(priv->zathura, value);
++  }
++  g_variant_unref(value);
++}
++
+ static void finalize(GObject* object) {
+   ZathuraDbus* dbus        = ZATHURA_DBUS(object);
+   ZathuraDbusPrivate* priv = zathura_dbus_get_instance_private(dbus);
+ 
++  if (priv->connection != NULL && priv->portal_signal_id > 0) {
++    g_dbus_connection_signal_unsubscribe(priv->connection, priv->portal_signal_id);
++  }
++
+   if (priv->connection != NULL && priv->registration_id > 0) {
+     g_dbus_connection_unregister_object(priv->connection, priv->registration_id);
+   }
+@@ -86,6 +185,7 @@
+   priv->connection         = NULL;
+   priv->owner_id           = 0;
+   priv->registration_id    = 0;
++  priv->portal_signal_id   = 0;
+   priv->bus_name           = NULL;
+ }
+ 
+@@ -114,7 +214,10 @@
+     return;
+   }
+ 
+-  priv->connection = connection;
++  priv->connection       = connection;
++  priv->portal_signal_id = g_dbus_connection_signal_subscribe(
++      connection, PORTAL_BUS_NAME, PORTAL_SETTINGS_IFACE, "SettingChanged", PORTAL_OBJPATH, PORTAL_APPEARANCE_NS,
++      G_DBUS_SIGNAL_FLAGS_NONE, portal_setting_changed, dbus, NULL);
+ }
+ 
+ static void name_acquired(GDBusConnection* UNUSED(connection), const gchar* name, void* UNUSED(data)) {
+@@ -158,6 +261,12 @@
+   priv->owner_id        = g_bus_own_name(G_BUS_TYPE_SESSION, well_known_name, G_BUS_NAME_OWNER_FLAGS_NONE, bus_acquired,
+                                          name_acquired, name_lost, dbus, NULL);
+ 
++  GDBusConnection* session_bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
++  if (session_bus != NULL) {
++    read_portal_color_scheme(zathura, session_bus);
++    g_object_unref(session_bus);
++  }
++
+   return dbus;
+ }
+ 
