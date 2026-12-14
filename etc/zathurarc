@@ -1,0 +1,14 @@
+# System defaults for Zathura; ~/.config/zathura/zathurarc overrides these.
+
+
+# Lift dark backgrounds above #000000 so compositor transparency is not crushed
+# to black in sRGB blending.
+# matches zotero dark slate
+#set default-bg "#2e3440"
+#set recolor-lightcolor "#2e3440"
+# matches kitty catppuccin mocha
+set recolor-lightcolor "#1e1e2e"
+# (Surface0 canvas/gaps, Base recolored pages so page boundaries stay visible in
+# both light and dark/recolor modes)
+set default-bg "#313244"
+set page-padding 4
