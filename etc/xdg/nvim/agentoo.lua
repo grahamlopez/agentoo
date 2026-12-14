@@ -29,6 +29,7 @@ vim.keymap.set("n", "j", "v:count == 0 ? 'gj' : 'j'", { expr = true, silent = tr
 vim.keymap.set("n", "]q", ":cnext<cr>zv", {})
 vim.keymap.set("n", "[q", ":cprev<cr>zv", {})
 vim.keymap.set("n", "zh", "zM zv", { desc = "fold everywhere but here" })
+vim.keymap.set("n", "zH", "zMzv[zzczO", { desc = "focus & widen current fold (repeat to widen, <C-o> to return)" })
 -- :restart is available only in newer Neovim releases.
 vim.keymap.set("n", "<leader>R", function()
   if vim.fn.exists(":restart") == 2 then
