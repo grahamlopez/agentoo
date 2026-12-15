@@ -16,6 +16,7 @@ from cli import ArgumentParser
 from xdg import xdg_directory
 
 from paths import SYSTEM_GIT_DIR, SYSTEM_WORK_TREE
+GIT_DIR_MARKERS = {'HEAD', 'objects', 'config'}
 PRUNE = {'.git', '.cache', 'node_modules', '.venv', '__pycache__', '.Trash', 'Trash'}
 TEMP_AGENT_ENV = '_AGENTOO_REPOS_TEMP_AGENT'
 
@@ -152,12 +153,17 @@ def discover(roots, excludes, errors):
                         line = marker.read_text().strip()
                         if not line.startswith('gitdir: '):
                             raise ValueError('invalid .git file')
-                        metadata = (directory / line[8:]).resolve()
-                    else:
-                        metadata = marker
-                    yield metadata, directory, False
+                        yield (directory / line[8:]).resolve(), directory, False
+                    elif marker.is_dir():
+                        # Observed in real usage: tools like Codex leave empty stub .git/
+                        # directories in workspace/visualization paths. Require Git metadata
+                        # here so non-repository .git directories are ignored rather than
+                        # failing HEAD reads as broken repositories.
+                        with os.scandir(marker) as meta:
+                            if GIT_DIR_MARKERS <= {e.name for e in meta}:
+                                yield marker, directory, False
                 # Bare repositories with core.worktree are common for dotfiles.
-                if {'HEAD', 'objects', 'config'} <= entries.keys():
+                if GIT_DIR_MARKERS <= entries.keys():
                     work_tree = git(directory, None, 'config', '--default', '', '--get',
                                     'core.worktree').decode(errors='surrogateescape').strip()
                     if work_tree:
@@ -348,9 +354,10 @@ def main():
     for error in errors:
         print(f"agentoo repos: {error['path']!r}: {error['error']}", file=sys.stderr)
     for record in records:
-        for key in ('error', 'fetch_error'):
-            if record.get(key):
-                print(f"agentoo repos: {record['git_dir']!r}: {key}: {record[key]}", file=sys.stderr)
+        if record.get('error'):
+            print(f"agentoo repos: {record['git_dir']!r}: error: {record['error']}", file=sys.stderr)
+        if record.get('fetch_error') and record['fetch_error'] != record.get('error'):
+            print(f"agentoo repos: {record['git_dir']!r}: fetch_error: {record['fetch_error']}", file=sys.stderr)
     return int(bool(errors or any(r.get('error') or r.get('fetch_error') for r in records)))
 
 

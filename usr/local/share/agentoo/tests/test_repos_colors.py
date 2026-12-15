@@ -124,9 +124,19 @@ class ReposTests(unittest.TestCase):
         self.assertEqual(repos.failed_record(path / '.git', path, RuntimeError('status failed')), expected)
         with patch.object(repos, 'status', side_effect=RuntimeError('status failed')), \
              patch.object(repos, 'git', side_effect=RuntimeError('fetch failed')):
-            code, data, _ = self.invoke('--path=' + str(path), '--fetch')
+            code, data, stderr = self.invoke('--path=' + str(path), '--fetch')
         self.assertEqual(code, 1)
         self.assertEqual(data['repositories'], [{**expected, 'fetch_error': 'fetch failed'}])
+        self.assertIn('error: status failed', stderr)
+        self.assertIn('fetch_error: fetch failed', stderr)
+        with patch.object(repos, 'status', side_effect=RuntimeError('same failure')), \
+             patch.object(repos, 'git', side_effect=RuntimeError('same failure')):
+            code, data, stderr = self.invoke('--path=' + str(path), '--fetch')
+        self.assertEqual(code, 1)
+        self.assertEqual(data['repositories'],
+                         [{**expected, 'error': 'same failure', 'fetch_error': 'same failure'}])
+        self.assertIn('error: same failure', stderr)
+        self.assertNotIn('fetch_error:', stderr)
 
     def test_sudo_declined_or_cancelled_preserves_home_scan(self):
         local = self.repository()
@@ -268,6 +278,7 @@ class ReposTests(unittest.TestCase):
         self.git(path, 'worktree', 'add', '-b', 'linked', str(linked))
         self.repository('node_modules/ignored')
         self.repository('skip/ignored')
+        (self.home / 'stub/.git').mkdir(parents=True)
         errors = []
         found = list(repos.discover([self.home, self.home], ['skip'], errors))
         self.assertFalse(errors)
