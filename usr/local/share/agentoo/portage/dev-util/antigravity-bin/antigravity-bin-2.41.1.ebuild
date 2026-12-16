@@ -10,7 +10,7 @@ EAPI=8
 
 inherit desktop optfeature unpacker xdg
 
-MY_BUILD="4731201358004224"
+MY_BUILD="6030960702128128"
 
 DESCRIPTION="Google Antigravity agentic desktop application (official binary)"
 HOMEPAGE="https://antigravity.google"
