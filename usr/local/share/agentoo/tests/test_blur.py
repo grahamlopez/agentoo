@@ -83,6 +83,7 @@ class Blur(unittest.TestCase):
         env = dict(os.environ, PATH=str(fake) + ':' + os.environ['PATH'])
         for args in (['--focused', 'yes'], ['--size', '0'], ['--size', '41'], ['--size', '2.5'],
                      ['--passes', '11'], ['--passes', '-1'], ['--window', 'kitty', '--size', '3'],
+                     ['--window', 'active', '--size', '3'],
                      ['--reset', '--focused', 'off'], ['--diagnose', '--passes', '1'],
                      ['--reset', '--diagnose'], ['--focus', 'on']):
             result = subprocess.run([str(self.cli), 'desktop', 'blur', 'set', *args], env=env,
@@ -92,7 +93,7 @@ class Blur(unittest.TestCase):
             result = subprocess.run([str(self.cli), *args], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('--diagnose', result.stdout)
-        for flag, choices in (('--window', ('all', 'kitty', 'browser', 'other')), ('--focused', ('on', 'off')),
+        for flag, choices in (('--window', ('all', 'active', 'kitty', 'browser', 'other')), ('--focused', ('on', 'off')),
                               ('--unfocused', ('on', 'off'))):
             result = subprocess.run([str(self.cli), '__complete', '5', 'desktop', 'blur', 'set', flag, ''],
                                     env=env, capture_output=True, text=True)

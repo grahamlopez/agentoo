@@ -10,7 +10,8 @@ import sys
 import time
 
 from desktop.common import (window_rule_conflicts, effective, file_option, hyprctl, read,
-                            window_option, WINDOW_GROUPS as GROUPS)
+                            resolve_window, window_option, WINDOW_GROUPS as GROUPS,
+                            WINDOW_SELECTORS)
 STATES = ('focused', 'unfocused')
 LIMITS = {'size': 40, 'passes': 10}
 
@@ -34,38 +35,61 @@ def integer(value, name):
 
 
 def add_parser(commands):
+    window_choices = ','.join(WINDOW_SELECTORS)
     feature = commands.add_parser('blur', help='Show or change window background blur',
-        description='Without an action, show current blur settings. Blur is off by default.\n'
-                    '--window selects the category to show, set, or clear.\n'
-                    'It may appear before or after the action.',
+        usage=f'%(prog)s [-h] [--window {{{window_choices}}}] [--diagnose] [{{set,clear}} ...]',
+        description='Show or change window background blur (off by default).\n'
+                    'Without an action, show current settings.\n'
+                    '--window may appear before or after the action (default: all).',
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='Blur does not change transparency. Applications must have transparent content and permit compositor blur.\n'
-               'Hyprland respects ext-background-effect client blur regions; active authored no_blur/opaque/force_rgbx\n'
-               'rules block managed blur changes. Use --diagnose to inspect options, classes, and active conflicts.\n\n'
-               'Examples:\n'
+        epilog='Examples:\n'
+               '  agentoo desktop blur\n'
                '  agentoo desktop blur --window kitty\n'
                '  agentoo desktop blur set --window kitty --focused on\n'
-               '  agentoo desktop blur clear --window kitty')
+               '  agentoo desktop blur set --size 3 --passes 1\n'
+               '  agentoo desktop blur clear --window kitty\n'
+               '  agentoo desktop blur --diagnose\n\n'
+               'Notes:\n'
+               '  Blur does not change transparency. Applications must have transparent content\n'
+               '  and permit compositor blur. Hyprland respects ext-background-effect client blur\n'
+               '  regions; active authored no_blur/opaque/force_rgbx rules block managed blur\n'
+               '  changes. Use --diagnose to inspect options, classes, and active conflicts.')
     window_option(feature)
     feature.add_argument('--diagnose', action='store_true',
                          help='Show version, renderer/GPU, settings, compatibility and conflicts; makes no changes')
     actions = feature.add_subparsers(dest='action')
-    parser = actions.add_parser('set', help='Apply and remember blur settings',
-        description='Apply and remember blur settings. Omitted settings stay unchanged.',
-        epilog='Changing strength alone does not enable blur. Size/passes require --window all. '
-               'Setting all clears category overrides for supplied focus states; category overrides take precedence. '
-               'An economical starting point is size 3, passes 1. Blur off saves the most power. '
-               'Supply at least one adjustment or --file; --file cannot accompany adjustments '
-               'or a kitty/browser/other window category.')
+    parser = actions.add_parser('set', help='Apply and remember blur settings or load --file',
+        description='Apply and remember blur settings. Omitted settings stay unchanged.\n'
+                    'Supply --focused, --unfocused, --size, --passes, or --file.',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='Examples:\n'
+               '  agentoo desktop blur set --focused on --unfocused off\n'
+               '  agentoo desktop blur set --window kitty --focused on\n'
+               '  agentoo desktop blur set --window active --unfocused on\n'
+               '  agentoo desktop blur set --size 3 --passes 1\n'
+               '  agentoo desktop blur set --file appearance.json\n\n'
+               'Notes:\n'
+               '  Changing strength alone does not enable blur. --size/--passes require --window all.\n'
+               '  Setting --window all clears category overrides for the supplied focus state(s).\n'
+               '  Category overrides (kitty, browser, other) take precedence over all.\n'
+               '  An economical starting point is size 3, passes 1. Blur off saves the most power.\n'
+               '  --file requires --window all and cannot accompany adjustments.')
     window_option(parser, child=True)
     parser.add_argument('--focused', choices=('on', 'off'), help='Enable or disable blur for focused windows')
     parser.add_argument('--unfocused', choices=('on', 'off'), help='Enable or disable blur for unfocused windows')
     parser.add_argument('--size', type=size, metavar='PIXELS', help='Shared blur size, 1–40; does not enable blur')
     parser.add_argument('--passes', type=passes, metavar='COUNT', help='Shared blur passes, 1–10; does not enable blur')
     file_option(parser)
-    clear = actions.add_parser('clear', help='Remove saved blur overrides',
-        description='Remove saved blur overrides and apply configured defaults. '
-                    'Clearing kitty/browser/other restores inheritance; all clears every override, including strength.')
+    clear = actions.add_parser('clear', help='Remove saved overrides and restore configured defaults',
+        description='Remove saved blur overrides and apply configured defaults.',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='Examples:\n'
+               '  agentoo desktop blur clear\n'
+               '  agentoo desktop blur clear --window kitty\n'
+               '  agentoo desktop blur clear --window active\n\n'
+               'Notes:\n'
+               '  Clearing kitty, browser, other, or active restores inheritance from all (or\n'
+               '  configured defaults). Clearing all removes every override, including strength.')
     window_option(clear, child=True)
     return feature
 
@@ -102,14 +126,15 @@ def revision(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-def adjusted(data, args):
+def adjusted(data, args, window=None):
+    target = args.window if window is None else window
     data = {key: dict(values) for key, values in data.items()}
     for focus in STATES:
         value = getattr(args, focus)
         if value is None:
             continue
-        data.setdefault(args.window, {})[focus] = value == 'on'
-        if args.window == 'all':
+        data.setdefault(target, {})[focus] = value == 'on'
+        if target == 'all':
             for group in GROUPS[1:]:
                 data.get(group, {}).pop(focus, None)
     for name in LIMITS:
@@ -188,6 +213,7 @@ def diagnose(path, selected):
             return None
 
     data = read('Saved preferences', read_state, path)
+    resolved = read('Active window category', resolve_window, selected) if selected == 'active' else selected
     report = read('Session snapshot', live_report)
     system = read('Compositor system report', hyprctl, 'systeminfo')
     config_errors = read('Configuration errors', hyprctl, 'configerrors')
@@ -198,7 +224,7 @@ def diagnose(path, selected):
     if data is None:
         print('Saved blur preferences: unavailable')
     else:
-        show(data, selected, report)
+        show(data, resolved or 'all', report)
     options = None if report is None else '\n'.join(
         f'  {key.removeprefix("option.")}: {value}'
         for key, value in sorted(report.items()) if key.startswith('option.'))
@@ -259,6 +285,7 @@ def reload_saved(data):
 
 
 def query(path, window):
+    window = resolve_window(window)
     data = read_state(path)
     try:
         report = live_report()

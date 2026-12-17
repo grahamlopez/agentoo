@@ -8,7 +8,8 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'share/agentoo/lib'))
 from cli import ArgumentParser
-from desktop.common import file_option, state_path, window_option
+from desktop.common import (file_option, resolve_window, state_path, window_option,
+                            WINDOW_SELECTORS)
 
 
 def build_parser():
@@ -47,42 +48,82 @@ def build_parser():
     image.add_argument('file', metavar='FILE', help='Readable image file').completion = 'files'
     actions.add_parser('clear', help='Forget the image and stop the managed wallpaper',
                        description='Forget the selected image and stop the managed wallpaper.')
+    window_choices = ','.join(WINDOW_SELECTORS)
     transparency = commands.add_parser('transparency', help='Show or change window transparency',
-        description='Without an action, show current transparency settings.\n'
-                    '--window selects the category to show, set, or clear.\n'
-                    'It may appear before or after the action.',
+        usage=f'%(prog)s [-h] [--window {{{window_choices}}}] [{{set,up,down,clear}} ...]',
+        description='Show or change window transparency (0% = opaque, 90% = most transparent).\n'
+                    'Without an action, show current settings.\n'
+                    '--window may appear before or after the action (default: all).',
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='Kitty uses background-only transparency; other windows fade text too.\n'
-               'Floating windows, dialogs, fullscreen windows and the Kitty dropdown are included.\n'
-               'Panels, menus and notifications are excluded.\n'
-               'Kitty processes started before integration was installed need a restart.\n\n'
-               'Examples:\n'
-               '  agentoo desktop transparency --window kitty\n'
-               '  agentoo desktop transparency set --window kitty --focused 5\n'
-               '  agentoo desktop transparency clear --window kitty')
+        epilog='Examples:\n'
+               '  agentoo desktop transparency\n'
+               '  agentoo desktop transparency --window browser\n'
+               '  agentoo desktop transparency set --window browser --focused 10 --unfocused 20\n'
+               '  agentoo desktop transparency up --window browser\n'
+               '  agentoo desktop transparency down --window active --unfocused\n'
+               '  agentoo desktop transparency clear --window browser\n\n'
+               'Notes:\n'
+               '  Kitty uses background-only transparency; other windows fade text too.\n'
+               '  Includes floating, dialog, fullscreen, and Kitty dropdown windows; excludes\n'
+               '  panels, menus, and notifications. Existing Kitty processes started before\n'
+               '  integration was installed need a restart.')
     window_option(transparency)
     actions = transparency.add_subparsers(dest='action')
-    for direction in ('up', 'down'):
-        relative = actions.add_parser(direction,
-            help=f'Adjust the active window category transparency {direction} by 5 percentage points',
-            description='Adjust and remember the active window category setting, bounded to 0–90. '
-                        'Defaults to the focused setting; --window is not used with this action.')
-        relative.add_argument('--unfocused', action='store_true',
-                              help='Adjust the category’s unfocused setting instead')
-    setter = actions.add_parser('set', help='Apply and remember transparency settings',
-        description='Apply and remember transparency. Omitted settings stay unchanged.',
-        epilog='0 means fully opaque. Setting all clears category overrides for supplied focus states. '
-               'Kitty/browser/other overrides take precedence over shared values. '
-               'Supply at least one adjustment or --file; --file cannot accompany adjustments '
-               'or a kitty/browser/other window category.')
+    setter = actions.add_parser('set',
+        help='Set focused and/or unfocused transparency (0–90) or load --file',
+        description='Set and remember window transparency (0% = opaque, 90% = most transparent).\n'
+                    'Omitted focus states stay unchanged. Supply --focused, --unfocused, or --file.',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='Examples:\n'
+               '  agentoo desktop transparency set --focused 5 --unfocused 10\n'
+               '  agentoo desktop transparency set --window browser --focused 15\n'
+               '  agentoo desktop transparency set --window active --unfocused 20\n'
+               '  agentoo desktop transparency set --file appearance.json\n\n'
+               'Notes:\n'
+               '  Setting --window all clears category overrides for the supplied focus state(s).\n'
+               '  Category overrides (kitty, browser, other) take precedence over all.\n'
+               '  --file requires --window all and cannot accompany --focused or --unfocused.')
     window_option(setter, child=True)
     from desktop.transparency import percentage
-    setter.add_argument('--focused', type=percentage, metavar='PERCENT', help='Focused-window transparency, 0–90')
-    setter.add_argument('--unfocused', type=percentage, metavar='PERCENT', help='Unfocused-window transparency, 0–90')
+    setter.add_argument('--focused', type=percentage, metavar='PERCENT',
+                        help='Focused-window transparency, 0–90 (0 = opaque)')
+    setter.add_argument('--unfocused', type=percentage, metavar='PERCENT',
+                        help='Unfocused-window transparency, 0–90 (0 = opaque)')
     file_option(setter)
-    clear = actions.add_parser('clear', help='Remove saved transparency overrides',
-        description='Remove saved transparency overrides and apply configured defaults. '
-                    'Clearing kitty/browser/other restores inheritance; all clears shared and category overrides.')
+    for direction, verb, effect in (
+        ('up', 'Increase', 'more transparent'),
+        ('down', 'Decrease', 'more opaque'),
+    ):
+        relative = actions.add_parser(direction,
+            help=f'{verb} transparency by 5 percentage points ({effect})',
+            description=f'{verb} window transparency by 5 percentage points ({effect}),\n'
+                        'bounded to 0–90. Adjusts both focused and unfocused unless narrowed with\n'
+                        '--focused or --unfocused.',
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+            epilog='Examples:\n'
+                   f'  agentoo desktop transparency {direction}\n'
+                   f'  agentoo desktop transparency {direction} --window browser\n'
+                   f'  agentoo desktop transparency {direction} --window active --unfocused\n'
+                   f'  agentoo desktop transparency {direction} --window kitty --focused\n\n'
+                   'Notes:\n'
+                   '  Starts from the effective value (override, inherited all, or configured default).\n'
+                   '  Adjusting --window all clears category overrides for the adjusted focus state(s).')
+        window_option(relative, child=True)
+        relative.add_argument('--focused', action='store_true',
+                              help='Adjust focused-window transparency')
+        relative.add_argument('--unfocused', action='store_true',
+                              help='Adjust unfocused-window transparency')
+    clear = actions.add_parser('clear',
+        help='Remove saved overrides and restore configured defaults',
+        description='Remove saved transparency overrides and apply configured defaults.',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='Examples:\n'
+               '  agentoo desktop transparency clear\n'
+               '  agentoo desktop transparency clear --window browser\n'
+               '  agentoo desktop transparency clear --window active\n\n'
+               'Notes:\n'
+               '  Clearing kitty, browser, other, or active restores inheritance from all (or\n'
+               '  configured defaults). Clearing all removes every saved transparency override.')
     window_option(clear, child=True)
     from desktop.blur import add_parser
     add_parser(commands)
@@ -100,8 +141,6 @@ def main():
 
     parser = build_parser()
     args = parser.parse_args()
-    if args.command == 'transparency' and args.action in ('up', 'down') and args.window != 'all':
-        parser.error('up/down select the active window category; omit --window')
     path = state_path()
     if args.command == 'wallpaper':
         return wallpaper.run(args)
@@ -116,7 +155,7 @@ def main():
         if args.command == 'blur':
             return blur.query(path, args.window)
         if args.command == 'transparency':
-            transparency.show(transparency.read_state(path), args.window)
+            transparency.show(transparency.read_state(path), resolve_window(args.window))
         else:
             effects.show(effects.read_state(path, selected=args.command), args.command)
         return 0
@@ -125,9 +164,19 @@ def main():
             key: value for key, value in vars(args).items()
             if key not in ('command', 'action', 'window', 'diagnose', 'appearance_file') and value is not None}
         if args.appearance_file is not None and (values or args.window != 'all'):
-            parser.error('--file cannot accompany adjustments or a kitty/browser/other window category')
+            if args.command in ('transparency', 'blur'):
+                parser.error('--file requires --window all and cannot accompany adjustments')
+            parser.error('--file cannot accompany adjustments')
         if not values and args.appearance_file is None:
-            parser.error('set requires at least one adjustment or --file')
+            flags = [action.option_strings[0] for action in parser._help_parser._actions
+                     if action.dest not in ('help', 'window') and action.option_strings]
+            if len(flags) > 2:
+                needed = f"{', '.join(flags[:-1])}, or {flags[-1]}"
+            elif len(flags) == 2:
+                needed = f'{flags[0]} or {flags[1]}'
+            else:
+                needed = 'at least one adjustment or --file'
+            parser.error(f'set requires {needed}')
     update(args, path, parser)
     if args.command is None and args.action == 'clear':
         return wallpaper.run(args)

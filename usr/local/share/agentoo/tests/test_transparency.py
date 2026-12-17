@@ -18,6 +18,7 @@ from desktop_fixtures import appearance_loader
 
 SHARE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SHARE / 'lib'))
+from desktop import common
 from desktop import transparency
 from desktop import effects
 from desktop import state
@@ -62,12 +63,26 @@ class Transparency(unittest.TestCase):
         original = {'all': {'focused': 10, 'unfocused': 20},
                     'browser': {'focused': 15}, 'kitty': {'focused': 0}}
         for group in ('kitty', 'browser', 'other'):
-            with patch.object(transparency, 'active_category', return_value=group):
-                changed = transparency.relative_adjusted(original, 'up', unfocused=True)
+            changed = transparency.relative_adjusted(original, group, 'up', unfocused=True)
             self.assertEqual(changed[group]['unfocused'], 25)
             self.assertEqual(changed['all'], original['all'])
             self.assertEqual(changed['browser']['focused'], 15)
         self.assertNotIn('unfocused', original['kitty'])
+
+    def test_relative_defaults_to_both_focus_states_and_supports_all(self):
+        original = {'all': {'focused': 10, 'unfocused': 20},
+                    'kitty': {'focused': 0, 'unfocused': 30}, 'browser': {'focused': 15}}
+        both = transparency.relative_adjusted(original, 'kitty', 'up')
+        self.assertEqual(both['kitty'], {'focused': 5, 'unfocused': 35})
+        self.assertEqual(both['browser'], {'focused': 15})
+        focused_only = transparency.relative_adjusted(original, 'kitty', 'up', focused=True)
+        self.assertEqual(focused_only['kitty'], {'focused': 5, 'unfocused': 30})
+        shared_focused = transparency.relative_adjusted(original, 'all', 'down', focused=True)
+        self.assertEqual(shared_focused['all'], {'focused': 5, 'unfocused': 20})
+        self.assertEqual(shared_focused['kitty'], {'unfocused': 30})
+        self.assertNotIn('browser', shared_focused)
+        shared_both = transparency.relative_adjusted(original, 'all', 'up')
+        self.assertEqual(shared_both, {'all': {'focused': 15, 'unfocused': 25}})
 
     @unittest.skipUnless(shutil.which('lua'), 'lua is unavailable')
     def test_active_category_uses_shared_patterns(self):
@@ -78,26 +93,34 @@ class Transparency(unittest.TestCase):
         for window_class, expected in (('kitty', 'kitty'), ('agentoo-dropdown', 'kitty'),
                                        ('Firefox', 'browser'), ('prisma-access-browser', 'browser'),
                                        ('custom-app', 'other')):
-            with patch.object(transparency, 'hyprctl', return_value=window_class + '\n' + patterns):
-                self.assertEqual(transparency.active_category(), expected)
+            with patch.object(common, 'hyprctl', return_value=window_class + '\n' + patterns):
+                self.assertEqual(common.active_category(), expected)
+                self.assertEqual(common.resolve_window('active'), expected)
+        self.assertEqual(common.resolve_window('browser'), 'browser')
 
     def test_relative_defaults_limits_and_missing_active_window(self):
-        for group in ('kitty', 'browser', 'other'):
-            with patch.object(transparency, 'active_category', return_value=group), \
-                 patch.object(transparency, 'configured_default', return_value=12) as default:
-                self.assertEqual(transparency.relative_adjusted({}, 'down'), {group: {'focused': 7}})
+        for group in ('all', 'kitty', 'browser', 'other'):
+            with patch.object(transparency, 'configured_default', return_value=12) as default:
+                self.assertEqual(transparency.relative_adjusted({}, group, 'down', focused=True), {group: {'focused': 7}})
                 default.assert_called_once_with(group, 'focused')
-                self.assertEqual(transparency.relative_adjusted({group: {'focused': 88}}, 'up')[group]['focused'], 90)
-                self.assertEqual(transparency.relative_adjusted({group: {'focused': 2}}, 'down')[group]['focused'], 0)
-        with patch.object(transparency, 'hyprctl', return_value='none'):
+                self.assertEqual(transparency.relative_adjusted({group: {'focused': 88}}, group, 'up', focused=True)[group]['focused'], 90)
+                self.assertEqual(transparency.relative_adjusted({group: {'focused': 2}}, group, 'down', focused=True)[group]['focused'], 0)
+        with patch.object(common, 'hyprctl', return_value='none'):
             with self.assertRaisesRegex(RuntimeError, 'No active window'):
-                transparency.relative_adjusted({}, 'up')
+                common.resolve_window('active')
+        with patch.dict(os.environ, {'HYPRLAND_INSTANCE_SIGNATURE': ''}):
+            with self.assertRaisesRegex(RuntimeError, 'Hyprland session'):
+                common.active_category()
+        with patch.object(transparency, 'configured_default', return_value=10) as default:
+            self.assertEqual(transparency.relative_adjusted({}, 'kitty', 'up'),
+                             {'kitty': {'focused': 15, 'unfocused': 15}})
+            default.assert_called_once_with('kitty', 'focused')
 
     def test_repeated_relative_updates_use_saved_value(self):
-        args = argparse.Namespace(command='transparency', action='up', window='all', unfocused=False)
+        args = argparse.Namespace(command='transparency', action='up', window='active', focused=True, unfocused=False)
         path = self.directory / 'appearance.json'
         with patch.object(transparency, 'require_integration'), \
-             patch.object(transparency, 'active_category', return_value='browser'), \
+             patch.object(common, 'active_category', return_value='browser'), \
              patch.object(transparency, 'configured_default', return_value=0), \
              patch.object(effects, 'reload_settings') as reload:
             state.update(args, path)
@@ -118,8 +141,14 @@ class Transparency(unittest.TestCase):
         result = subprocess.run([str(entry), '__complete', '4', 'desktop', 'transparency', '--window', ''],
                                 text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for group in ('all', 'kitty', 'browser', 'other'):
+        for group in ('all', 'active', 'kitty', 'browser', 'other'):
             self.assertIn('candidate\t' + group + '\t', result.stdout)
+        for action in ('up', 'down'):
+            result = subprocess.run([str(entry), '__complete', '5', 'desktop', 'transparency', action, '--window', ''],
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for group in ('all', 'active', 'kitty', 'browser', 'other'):
+                self.assertIn('candidate\t' + group + '\t', result.stdout)
         self.assertFalse(self.directory.exists())
 
     def test_read_only_display_inheritance_and_default_sources(self):

@@ -11,7 +11,7 @@ if __name__ == '__main__':
 
 from desktop import blur, effects, transparency
 from desktop.common import (atomic_write, effective, read, read_json,
-                            window_rule_conflicts, WINDOW_GROUPS)
+                            resolve_window, window_rule_conflicts, WINDOW_GROUPS)
 
 SECTIONS = ('transparency', 'blur', *effects.COMMANDS)
 
@@ -58,6 +58,7 @@ def update(args, path, parser=None):
             raise RuntimeError('A running Hyprland session is required to change desktop effects')
         if not clearing and effects.hyprctl('repl', 'return agentoo_effects_report and "ready" or "missing"') != 'ready':
             raise RuntimeError('Load the shared Agentoo effects.lua integration before changing effects')
+    window = resolve_window(args.window) if command in ('blur', 'transparency') else None
     previous_umask = os.umask(0o077)
     try:
         directory.mkdir(parents=True, exist_ok=True)
@@ -68,9 +69,9 @@ def update(args, path, parser=None):
             if clearing:
                 if command is None:
                     data = {}
-                elif command in ('blur', 'transparency') and args.window != 'all':
+                elif command in ('blur', 'transparency') and window != 'all':
                     values = validate_sections({command: data.get(command, {})})[command]
-                    data[command] = {group: fields for group, fields in values.items() if group != args.window}
+                    data[command] = {group: fields for group, fields in values.items() if group != window}
                 else:
                     data.pop(command, None)
             elif patch is not None:
@@ -85,13 +86,14 @@ def update(args, path, parser=None):
                         for group, fields in values.items():
                             data[name][group] = {**previous.get(group, {}), **fields}
             elif command == 'blur':
-                data[command] = blur.adjusted(blur.validate_data(data.get(command, {})), args)
+                data[command] = blur.adjusted(blur.validate_data(data.get(command, {})), args, window)
             elif command == 'transparency':
                 saved = transparency.validate_data(data.get(command, {}))
                 if args.action in ('up', 'down'):
-                    data[command] = transparency.relative_adjusted(saved, args.action, args.unfocused)
+                    data[command] = transparency.relative_adjusted(
+                        saved, window, args.action, args.focused, args.unfocused)
                 else:
-                    data[command] = transparency.adjusted(saved, args.window, args.focused, args.unfocused)
+                    data[command] = transparency.adjusted(saved, window, args.focused, args.unfocused)
             else:
                 if command == 'animations':
                     data[command] = effects.animation_update(data.get(command, {}), values)

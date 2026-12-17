@@ -56,11 +56,15 @@ class SharedPolicyTests(unittest.TestCase):
         parser = argparse.ArgumentParser()
         common.window_option(parser)
         choices = parser._option_string_actions['--window'].choices
+        self.assertEqual(choices, common.WINDOW_SELECTORS)
+        self.assertIn('active', choices)
         for validator in (blur.validate_data, transparency.validate_data):
-            for group in choices:
+            for group in common.WINDOW_GROUPS:
+                self.assertIn(group, choices)
                 self.assertEqual(validator({group: {}}), {group: {}})
-            with self.assertRaises(RuntimeError):
-                validator({'unknown': {}})
+            for invalid in ('active', 'unknown'):
+                with self.assertRaises(RuntimeError):
+                    validator({invalid: {}})
 
     def test_explicit_font_and_file_completers(self):
         parser = completion.python_parser('fonts')

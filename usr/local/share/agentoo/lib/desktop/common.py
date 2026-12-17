@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 
 from xdg import xdg_directory
@@ -10,6 +11,8 @@ from xdg import xdg_directory
 # Keep categories aligned with /etc/xdg/hypr/window-classes.lua.
 # 'all' selects every category; it is not itself an application category.
 WINDOW_GROUPS = ('all', 'kitty', 'browser', 'other')
+# 'active' is a CLI selector resolved at runtime to kitty, browser, or other.
+WINDOW_SELECTORS = ('all', 'active', 'kitty', 'browser', 'other')
 
 
 def state_path():
@@ -42,12 +45,36 @@ def file_option(parser, *, required=False):
 
 
 def window_option(parser, *, child=False):
-    help_text = 'Window category (default: all). other excludes Kitty and browsers.'
+    help_text = ("Window category (default: all). active selects the focused "
+                 "window's category; other excludes Kitty and browsers.")
     if child:
-        help_text += ' --window may also be supplied before the action.'
-    parser.add_argument('--window', choices=WINDOW_GROUPS,
+        help_text += ' May also appear before the action.'
+    parser.add_argument('--window', choices=WINDOW_SELECTORS,
                         default=argparse.SUPPRESS if child else 'all',
                         help=help_text)
+
+
+def active_category():
+    if not os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):
+        raise RuntimeError('A running Hyprland session is required to select --window active')
+    # Read the class and authoritative patterns together; these expressions use
+    # the common subset of Python and Hyprland's RE2 regular expressions.
+    report = hyprctl('repl', r'''local active = hl.get_active_window()
+if not active then return "none" end
+local families = require("/etc/xdg/hypr/window-classes.lua")
+return active.class .. "\n" .. families.kitty .. "\n" .. families.browser''')
+    fields = report.rsplit('\n', 2)
+    if len(fields) != 3:
+        raise RuntimeError('No active window category to select')
+    window_class, kitty, browser = fields
+    for group, pattern in (('kitty', kitty), ('browser', browser)):
+        if re.fullmatch(pattern, window_class):
+            return group
+    return 'other'
+
+
+def resolve_window(window):
+    return active_category() if window == 'active' else window
 
 
 def window_rule_conflicts(feature):

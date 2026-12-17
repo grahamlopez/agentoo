@@ -118,6 +118,7 @@ class CliTest(unittest.TestCase):
                  *(('desktop', effect) for effect in ('corners', 'gaps', 'borders', 'animations', 'shadows', 'dimming')),
                  ('desktop', 'wallpaper'), ('desktop', 'wallpaper', 'set'),
                  ('desktop', 'wallpaper', 'clear'), ('desktop', 'set'), ('desktop', 'clear'),
+                 ('desktop', 'transparency', 'up'), ('desktop', 'transparency', 'down'),
                  *(('desktop', feature, action) for feature in ('transparency', 'blur', 'corners', 'gaps', 'borders', 'animations', 'shadows', 'dimming') for action in ('set', 'clear'))]
         for path in paths:
             with self.subTest(path=path):

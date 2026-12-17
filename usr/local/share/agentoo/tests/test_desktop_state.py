@@ -179,6 +179,69 @@ class DesktopStateTest(unittest.TestCase):
         self.assertNotIn('gaps', common.read(self.path))
         self.assertEqual(common.read(self.path)['transparency'], {'all': {'focused': 5}})
 
+    def test_transparency_window_flag_order_and_active_resolution(self):
+        with patch.object(transparency, 'configured_default', return_value=10), \
+             patch.object(common, 'active_category', return_value='browser'):
+            self.run_desktop('transparency', '--window', 'browser', 'up')
+            self.assertEqual(common.read(self.path)['transparency'],
+                             {'browser': {'focused': 15, 'unfocused': 15}})
+            self.run_desktop('transparency', 'down', '--window', 'browser', '--focused')
+            self.assertEqual(common.read(self.path)['transparency'],
+                             {'browser': {'focused': 10, 'unfocused': 15}})
+            self.run_desktop('transparency', '--window', 'active', 'down', '--unfocused')
+            self.assertEqual(common.read(self.path)['transparency'],
+                             {'browser': {'focused': 10, 'unfocused': 10}})
+            self.run_desktop('transparency', '--window', 'active', 'clear')
+            self.assertEqual(common.read(self.path)['transparency'], {})
+            self.run_desktop('blur', '--window', 'active', 'set', '--focused', 'on')
+            self.assertEqual(common.read(self.path)['blur'], {'browser': {'focused': True}})
+
+    def test_active_window_show_query_and_diagnose(self):
+        self.directory.mkdir()
+        self.path.write_text(json.dumps({
+            'transparency': {'browser': {'focused': 15}},
+            'blur': {'browser': {'focused': True}},
+        }))
+        with patch.object(common, 'active_category', return_value='browser'), \
+             patch.object(transparency, 'hyprctl', return_value='{"float": 1.0}'), \
+             patch.object(transparency, 'window_rule_conflicts', return_value=[]), \
+             patch.object(blur, 'window_rule_conflicts', return_value=[]), \
+             patch.object(blur, 'live_report', side_effect=RuntimeError('offline')):
+            with patch.object(sys, 'argv', ['agentoo-desktop', 'transparency', '--window', 'active']), \
+                 contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(desktop.main(), 0)
+            self.assertIn('browser', out.getvalue())
+            self.assertIn('15% (override)', out.getvalue())
+            self.assertNotIn('\nkitty ', out.getvalue())
+            with patch.object(sys, 'argv', ['agentoo-desktop', 'blur', '--window', 'active']), \
+                 contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(desktop.main(), 0)
+            self.assertIn('browser', out.getvalue())
+            self.assertIn('on (override)', out.getvalue())
+            self.assertNotIn('\nkitty ', out.getvalue())
+        report = {'format': 'agentoo-blur-v2', 'revision': blur.revision({'browser': {'focused': True}}),
+                  'baseline': 'off', 'baseline_size': '8', 'baseline_passes': '1',
+                  'option.enabled': 'on', 'option.size': '8', 'option.passes': '1'}
+        with patch.object(blur, 'live_report', return_value=report), \
+             patch.object(blur, 'hyprctl', return_value=''), \
+             patch.object(blur, 'open_window_classes', return_value='Firefox'), \
+             patch.object(blur, 'window_rule_conflicts', return_value=[]):
+            with patch.object(common, 'active_category', return_value='browser'), \
+                 patch.object(sys, 'argv', ['agentoo-desktop', 'blur', '--diagnose', '--window', 'active']), \
+                 contextlib.redirect_stdout(io.StringIO()) as out, \
+                 contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(desktop.main(), 0)
+            self.assertIn('browser', out.getvalue())
+            self.assertNotIn('\nkitty ', out.getvalue())
+            self.assertEqual(err.getvalue(), '')
+            with patch.object(common, 'active_category', side_effect=RuntimeError('No active window category to select')), \
+                 patch.object(sys, 'argv', ['agentoo-desktop', 'blur', '--diagnose', '--window', 'active']), \
+                 contextlib.redirect_stdout(io.StringIO()) as out, \
+                 contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(desktop.main(), 1)
+            self.assertIn('Blur diagnostics', out.getvalue())
+            self.assertIn('Active window category: No active window', err.getvalue())
+
     def test_public_top_level_set_and_clear_include_wallpaper_only_when_clearing(self):
         self.directory.mkdir()
         wallpaper = self.directory / 'wallpaper'
@@ -209,9 +272,12 @@ class DesktopStateTest(unittest.TestCase):
         for feature in state.SECTIONS:
             invalid.extend([(feature, 'set'), (feature, 'clear', '--file', 'x')])
         invalid.extend([('transparency', '--focused', '5'),
+                        ('transparency', 'set', '--window', 'active', '--file', 'appearance.json'),
+                        ('blur', 'set', '--window', 'active', '--file', 'appearance.json'),
                         ('blur', '--diagnose', 'clear'),
                         ('blur', '--diagnose', 'set', '--focused', 'on'),
-                        ('blur', 'set', '--window', 'kitty', '--size', '3')])
+                        ('blur', 'set', '--window', 'kitty', '--size', '3'),
+                        ('blur', 'set', '--window', 'active', '--size', '3')])
         for tokens in invalid:
             with self.subTest(tokens=tokens), self.assertRaises(SystemExit) as error:
                 self.run_desktop(*tokens)

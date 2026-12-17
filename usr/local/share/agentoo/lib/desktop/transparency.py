@@ -6,7 +6,6 @@ import argparse
 import json
 import math
 import os
-import re
 import subprocess
 import sys
 
@@ -80,31 +79,24 @@ def configured_default(group, focus):
     return (1 - float(value)) * 100
 
 
-def active_category():
-    # Read the class and authoritative patterns together; these expressions use
-    # the common subset of Python and Hyprland's RE2 regular expressions.
-    report = hyprctl('repl', r'''local active = hl.get_active_window()
-if not active then return "none" end
-local families = require("/etc/xdg/hypr/window-classes.lua")
-return active.class .. "\n" .. families.kitty .. "\n" .. families.browser''')
-    fields = report.rsplit('\n', 2)
-    if len(fields) != 3:
-        raise RuntimeError('No active window category to adjust')
-    window_class, kitty, browser = fields
-    for group, pattern in (('kitty', kitty), ('browser', browser)):
-        if re.fullmatch(pattern, window_class):
-            return group
-    return 'other'
-
-
-def relative_adjusted(data, direction, unfocused=False):
-    group = active_category()
-    focus = 'unfocused' if unfocused else 'focused'
-    value = effective(data, group, focus)
-    if value is None:
-        value = configured_default(group, focus)
-    value = max(0, min(90, value + (5 if direction == 'up' else -5)))
-    return adjusted(data, group, **{focus: value})
+def relative_adjusted(data, group, direction, focused=False, unfocused=False):
+    delta = 5 if direction == 'up' else -5
+    targets = tuple(
+        focus for focus, selected in (('focused', focused), ('unfocused', unfocused))
+        if selected) or STATES
+    updates = {}
+    kitty_default = None
+    for focus in targets:
+        value = effective(data, group, focus)
+        if value is None:
+            if group == 'kitty':
+                if kitty_default is None:
+                    kitty_default = configured_default(group, focus)
+                value = kitty_default
+            else:
+                value = configured_default(group, focus)
+        updates[focus] = max(0, min(90, value + delta))
+    return adjusted(data, group, **updates)
 
 
 def kitty_defaults():
