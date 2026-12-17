@@ -1,6 +1,10 @@
 # Neovim version required by softlock.
 app-editors/neovim::gentoo ~amd64 ~arm64
 
+# Neovim 0.12.5-r2+ symlinks libtree-sitter-markdown-inline.so, which moved into
+# 0.5.3-r1, but its ebuild still depends on =dev-libs/tree-sitter-markdown-0.5*.
+>=dev-libs/tree-sitter-markdown-0.5.3-r1::gentoo ~amd64 ~arm64
+
 # Track the upstream softlock branch through its live ebuild.
 =app-nvim/softlock-9999::agentoo **
 
